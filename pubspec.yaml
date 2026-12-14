@@ -45,6 +45,7 @@ dependencies:
   path_provider: ^2.1.6
   video_player: ^2.11.1
   just_audio: ^0.10.6
+  google_fonts: ^8.2.1
 
 dev_dependencies:
   flutter_test:
