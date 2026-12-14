@@ -37,7 +37,7 @@ class _HomePageState extends State<HomePage> {
         if (snap.connectionState != ConnectionState.done) {
           return const Column(
             children: [
-              ScreenHeader(title: 'Home', subtitle: 'People online, offline, and trending'),
+              ScreenHeader(title: 'Home', subtitle: 'Users online, offline, and trending'),
               Expanded(child: LoadingBody()),
             ],
           );
@@ -65,7 +65,7 @@ class _HomePageState extends State<HomePage> {
               SliverToBoxAdapter(
                 child: ScreenHeader(
                   title: 'Home',
-                  subtitle: 'People online, offline, and trending',
+                  subtitle: 'Users who can discover and chat with you',
                   actions: [
                     IconButton(
                       tooltip: 'Live',
@@ -83,8 +83,8 @@ class _HomePageState extends State<HomePage> {
                   hasScrollBody: false,
                   child: EmptyLike(
                     icon: Icons.home_rounded,
-                    title: 'No one here yet',
-                    message: 'When people join WAROM, they will show up online, offline, and trending.',
+                    title: 'No users here yet',
+                    message: 'When Users join WAROM, they will show up here for you to connect with.',
                   ),
                 )
               else ...[

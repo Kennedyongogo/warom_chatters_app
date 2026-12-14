@@ -195,7 +195,7 @@ abstract final class WaromLegal {
     try {
       final response = await http
           .get(
-            Uri.parse('$kWaromApiBase/api/public/policies/$slug'),
+            Uri.parse('$kWaromApiBase/api/site/policies/$slug'),
             headers: const {'Accept': 'application/json'},
           )
           .timeout(const Duration(seconds: 8));

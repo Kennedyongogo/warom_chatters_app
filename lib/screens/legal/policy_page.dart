@@ -21,14 +21,25 @@ class PolicyPage extends StatefulWidget {
 }
 
 class _PolicyPageState extends State<PolicyPage> {
-  late Future<LegalDocument> _future;
+  late LegalDocument _doc;
   final _scrollController = ScrollController();
   final Map<int, GlobalKey> _sectionKeys = {};
 
   @override
   void initState() {
     super.initState();
-    _future = WaromLegal.load(widget.slug);
+    _doc = WaromLegal.fallbackForSlug(widget.slug);
+    _refreshInBackground();
+  }
+
+  Future<void> _refreshInBackground() async {
+    final latest = await WaromLegal.load(widget.slug);
+    if (!mounted) return;
+    if (latest.body != _doc.body ||
+        latest.version != _doc.version ||
+        latest.title != _doc.title) {
+      setState(() => _doc = latest);
+    }
   }
 
   @override
@@ -60,7 +71,9 @@ class _PolicyPageState extends State<PolicyPage> {
 
   @override
   Widget build(BuildContext context) {
-    final fallback = WaromLegal.fallbackForSlug(widget.slug);
+    final doc = _doc;
+    final sections =
+        doc.hasStructuredSections ? doc.sections : _sectionsFromBody(doc);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark.copyWith(
@@ -68,25 +81,13 @@ class _PolicyPageState extends State<PolicyPage> {
       ),
       child: Scaffold(
         backgroundColor: MtaaniColors.canvas,
-        body: FutureBuilder<LegalDocument>(
-          future: _future,
-          builder: (context, snapshot) {
-            if (!snapshot.hasData) {
-              return _LoadingState(title: fallback.title, icon: _heroIcon);
-            }
-
-            final doc = snapshot.data!;
-            final sections = doc.hasStructuredSections
-                ? doc.sections
-                : _sectionsFromBody(doc);
-
-            return CustomScrollView(
-              controller: _scrollController,
-              physics: const BouncingScrollPhysics(
-                parent: AlwaysScrollableScrollPhysics(),
-              ),
-              slivers: [
-                SliverAppBar(
+        body: CustomScrollView(
+          controller: _scrollController,
+          physics: const BouncingScrollPhysics(
+            parent: AlwaysScrollableScrollPhysics(),
+          ),
+          slivers: [
+            SliverAppBar(
                   pinned: true,
                   elevation: 0,
                   scrolledUnderElevation: 0,
@@ -154,7 +155,7 @@ class _PolicyPageState extends State<PolicyPage> {
                       24,
                       8,
                       24,
-                      48 + MediaQuery.viewPaddingOf(context).bottom,
+                      24 + MediaQuery.viewPaddingOf(context).bottom,
                     ),
                     child: const Text(
                       'Questions? Reach us via Talk to us or hello@warom.app',
@@ -167,9 +168,7 @@ class _PolicyPageState extends State<PolicyPage> {
                     ),
                   ),
                 ),
-              ],
-            );
-          },
+          ],
         ),
       ),
     );

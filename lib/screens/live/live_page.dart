@@ -1,9 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../../models/profile.dart';
+import '../../models/social.dart';
+import '../../services/live_stream_session.dart';
 import '../../services/warom_api.dart';
+import '../../services/warom_auth.dart';
+import '../../services/warom_realtime.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/person_widgets.dart';
+import 'host_live_page.dart';
+import 'watch_live_page.dart';
 
 class LivePage extends StatefulWidget {
   const LivePage({super.key});
@@ -15,39 +24,115 @@ class LivePage extends StatefulWidget {
 class _LivePageState extends State<LivePage> {
   late Future<List<dynamic>> _future;
   final _title = TextEditingController(text: 'My live stream');
+  bool _starting = false;
+  StreamSubscription? _startedSub;
+  StreamSubscription? _endedSub;
 
   @override
   void initState() {
     super.initState();
     _future = WaromApi.instance.liveStreams();
+    WaromRealtime.instance.connect();
+    _startedSub = WaromRealtime.instance.liveStarted.listen((_) => _reload());
+    _endedSub = WaromRealtime.instance.liveEnded.listen((_) => _reload());
   }
 
   @override
   void dispose() {
+    _startedSub?.cancel();
+    _endedSub?.cancel();
     _title.dispose();
     super.dispose();
   }
 
-  void _reload() => setState(() => _future = WaromApi.instance.liveStreams());
+  void _reload() {
+    if (!mounted) return;
+    setState(() => _future = WaromApi.instance.liveStreams());
+  }
 
   Future<void> _start() async {
     final title = _title.text.trim();
-    if (title.isEmpty) return;
+    if (title.isEmpty || _starting) return;
+    setState(() => _starting = true);
     try {
-      await WaromApi.instance.startLive(title);
-      if (mounted) {
-        showSuccessSnack(context, 'Live started');
-        _reload();
-      }
+      final row = await WaromApi.instance.startLive(title);
+      final id = '${row['id'] ?? ''}';
+      if (id.isEmpty) throw const ApiException('Live stream created without an id.');
+      if (!mounted) return;
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => HostLivePage(
+            session: LiveHostSession(streamId: id, title: title),
+          ),
+        ),
+      );
+      _reload();
     } catch (e) {
       if (mounted) showApiError(context, e);
+    } finally {
+      if (mounted) setState(() => _starting = false);
     }
+  }
+
+  Future<void> _watch(Map raw) async {
+    final id = '${raw['id'] ?? ''}';
+    final title = '${raw['title'] ?? 'Live'}';
+    final host = raw['host'];
+    final hostId = '${raw['host_id'] ?? (host is Map ? host['id'] : '')}';
+    final myId = WaromAuth.instance.user?['id']?.toString();
+    if (id.isEmpty || hostId.isEmpty) {
+      showWarnSnack(context, 'This stream is missing host details');
+      return;
+    }
+    if (hostId == myId) {
+      // Re-open as host if it's our own live.
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => HostLivePage(
+            session: LiveHostSession(streamId: id, title: title),
+          ),
+        ),
+      );
+      _reload();
+      return;
+    }
+    // Live audiences are Users watching Chatters.
+    final myType = WaromAuth.instance.user?['account_type']?.toString();
+    if (myType != 'user') {
+      showInfoSnack(context, 'Only Users can watch live streams. Chatters host them.');
+      return;
+    }
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => WatchLivePage(
+          session: LiveViewerSession(
+            streamId: id,
+            hostId: hostId,
+            title: title,
+          ),
+        ),
+      ),
+    );
+    _reload();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Live')),
+      backgroundColor: MtaaniColors.canvas,
+      appBar: AppBar(
+        title: const Text('Live'),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh',
+            onPressed: _reload,
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+        ],
+      ),
       body: FutureBuilder<List<dynamic>>(
         future: _future,
         builder: (context, snap) {
@@ -64,11 +149,25 @@ class _LivePageState extends State<LivePage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Go live', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                      const SizedBox(height: 10),
-                      TextField(controller: _title, decoration: const InputDecoration(hintText: 'Stream title')),
+                      const Text(
+                        'Go live',
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Broadcast with your camera. Viewers can watch and chat in real time.',
+                        style: TextStyle(color: MtaaniColors.muted, height: 1.4),
+                      ),
                       const SizedBox(height: 12),
-                      PillButton.primary(onTap: _start, child: const Text('Start live')),
+                      TextField(
+                        controller: _title,
+                        decoration: const InputDecoration(hintText: 'Stream title'),
+                      ),
+                      const SizedBox(height: 12),
+                      PillButton.primary(
+                        onTap: _starting ? null : _start,
+                        child: Text(_starting ? 'Starting…' : 'Start live'),
+                      ),
                     ],
                   ),
                 ),
@@ -86,22 +185,48 @@ class _LivePageState extends State<LivePage> {
                 else
                   for (final raw in streams)
                     if (raw is Map)
-                      SoftCard(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                        child: ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: const CircleAvatar(
-                            backgroundColor: MtaaniColors.blush,
-                            child: Icon(Icons.podcasts_rounded, color: MtaaniColors.coralDeep),
-                          ),
-                          title: Text(
-                            '${raw['title'] ?? 'Live'}',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          subtitle: Text('${raw['host_name'] ?? raw['status'] ?? 'Live'}'),
-                          trailing: Text(
-                            '${raw['viewer_count'] ?? 0} watching',
-                            style: const TextStyle(color: MtaaniColors.muted, fontSize: 12),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: SoftCard(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          child: ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            onTap: () => _watch(Map<String, dynamic>.from(raw)),
+                            leading: _HostAvatar(raw: Map<String, dynamic>.from(raw)),
+                            title: Text(
+                              '${raw['title'] ?? 'Live'}',
+                              style: const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            subtitle: Text(
+                              _hostLabel(Map<String, dynamic>.from(raw)),
+                              style: const TextStyle(color: MtaaniColors.muted),
+                            ),
+                            trailing: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: MtaaniColors.coralDeep,
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: const Text(
+                                    'LIVE',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '${raw['viewer_count'] ?? 0} watching',
+                                  style: const TextStyle(color: MtaaniColors.muted, fontSize: 11),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -110,6 +235,46 @@ class _LivePageState extends State<LivePage> {
           );
         },
       ),
+    );
+  }
+
+  String _hostLabel(Map<String, dynamic> raw) {
+    final host = raw['host'];
+    if (host is Map) {
+      final name = '${host['display_name'] ?? host['username'] ?? ''}'.trim();
+      if (name.isNotEmpty) return name;
+    }
+    return '${raw['host_name'] ?? 'Host'}';
+  }
+}
+
+class _HostAvatar extends StatelessWidget {
+  final Map<String, dynamic> raw;
+  const _HostAvatar({required this.raw});
+
+  @override
+  Widget build(BuildContext context) {
+    final host = raw['host'];
+    String? photo;
+    String name = 'H';
+    if (host is Map) {
+      photo = '${host['profile_picture'] ?? host['avatar_url'] ?? ''}'.trim();
+      if (photo.isEmpty) {
+        final photos = host['photos'];
+        if (photos is List && photos.isNotEmpty) photo = '${photos.first}';
+      }
+      final display = '${host['display_name'] ?? host['username'] ?? 'H'}'.trim();
+      if (display.isNotEmpty) name = display[0].toUpperCase();
+    }
+    if (photo != null && photo.isNotEmpty) {
+      return CircleAvatar(
+        backgroundColor: MtaaniColors.blush,
+        backgroundImage: NetworkImage(resolveMediaUrl(photo)),
+      );
+    }
+    return CircleAvatar(
+      backgroundColor: MtaaniColors.blush,
+      child: Text(name, style: const TextStyle(color: MtaaniColors.coralDeep, fontWeight: FontWeight.w800)),
     );
   }
 }

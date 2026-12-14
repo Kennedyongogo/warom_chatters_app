@@ -76,6 +76,13 @@ class WaromClient {
       '.webp' => MediaType('image', 'webp'),
       '.gif' => MediaType('image', 'gif'),
       '.heic' || '.heif' => MediaType('image', 'heic'),
+      '.mp4' => MediaType('video', 'mp4'),
+      '.mov' => MediaType('video', 'quicktime'),
+      '.m4a' => MediaType('audio', 'mp4'),
+      '.aac' => MediaType('audio', 'aac'),
+      '.mp3' => MediaType('audio', 'mpeg'),
+      '.wav' => MediaType('audio', 'wav'),
+      '.webm' => MediaType('audio', 'webm'),
       _ => MediaType('image', 'jpeg'),
     };
     request.files.add(

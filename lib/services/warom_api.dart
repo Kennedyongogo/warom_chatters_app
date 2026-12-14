@@ -38,8 +38,13 @@ class WaromApi {
     return Person.fromJson(_map(await _client.get('/api/profiles/$id')));
   }
 
-  Future<void> swipe(String targetId, String action) async {
-    await _client.post('/api/social/swipe', {'target_id': targetId, 'action': action});
+  Future<Map<String, dynamic>> swipe(String targetId, String action) async {
+    return _map(
+      await _client.post('/api/social/swipe', {
+        'target_id': targetId,
+        'action': action,
+      }),
+    );
   }
 
   Future<void> follow(String userId) => _client.post('/api/social/follow/$userId');
@@ -66,14 +71,20 @@ class WaromApi {
     required String body,
     String messageType = 'text',
     String? mediaUrl,
+    String? giftId,
   }) async {
     return _map(
       await _client.post('/api/chats/$conversationId/messages', {
         'body': body,
         'message_type': messageType,
         if (mediaUrl != null) 'media_url': mediaUrl,
+        if (giftId != null) 'gift_id': giftId,
       }),
     );
+  }
+
+  Future<void> markRead(String conversationId) async {
+    await _client.post('/api/chats/$conversationId/read', {});
   }
 
   Future<List<Map<String, dynamic>>> callHistory({String? status}) async {
@@ -241,7 +252,17 @@ class WaromApi {
 
   Future<List<dynamic>> verifications() async {
     final data = await _client.get('/api/verification/me');
-    return data is List ? data : const [];
+    if (data is List) return data;
+    if (data is Map) {
+      final items = data['items'];
+      return items is List ? items : const [];
+    }
+    return const [];
+  }
+
+  Future<Map<String, dynamic>> verificationStatus() async {
+    final data = await _client.get('/api/verification/me');
+    return data is Map ? _map(data) : <String, dynamic>{};
   }
 
   Future<void> submitVerification({
@@ -276,9 +297,19 @@ class WaromApi {
     return data is List ? data : const [];
   }
 
+  Future<Map<String, dynamic>> getLive(String id) async {
+    return _map(await _client.get('/api/live-streams/$id'));
+  }
+
   Future<Map<String, dynamic>> startLive(String title) async {
     return _map(await _client.post('/api/live-streams', {'title': title}));
   }
 
   Future<void> endLive(String id) => _client.post('/api/live-streams/$id/end');
+
+  Future<Map<String, dynamic>> joinLive(String id) async {
+    return _map(await _client.post('/api/live-streams/$id/join'));
+  }
+
+  Future<void> leaveLive(String id) => _client.post('/api/live-streams/$id/leave');
 }

@@ -7,6 +7,7 @@ import '../../services/warom_auth.dart';
 import '../../services/warom_realtime.dart';
 import '../../theme.dart';
 import '../gifts/gifts_page.dart';
+import '../income/income_page.dart';
 import '../landing/landing_page.dart';
 import '../vip/vip_page.dart';
 import '../wallet/wallet_page.dart';
@@ -132,6 +133,21 @@ class ProfilePage extends StatelessWidget {
                     ),
                   ),
                 ),
+                _Item(
+                  icon: Icons.favorite_outline_rounded,
+                  title: 'Matches',
+                  subtitle: 'Mutual likes',
+                  onTap: () => _push(
+                    context,
+                    PeopleListPage(
+                      title: 'Matches',
+                      loader: () => WaromApi.instance.matches(),
+                      emptyTitle: 'No matches yet',
+                      emptyMessage: 'When you and someone like each other, they appear here.',
+                      emptyIcon: Icons.favorite_rounded,
+                    ),
+                  ),
+                ),
               ]),
               const SizedBox(height: 16),
               _Group(children: [
@@ -140,6 +156,12 @@ class ProfilePage extends StatelessWidget {
                   title: 'Wallet',
                   subtitle: 'Coins and purchases',
                   onTap: () => _push(context, const WalletPage()),
+                ),
+                _Item(
+                  icon: Icons.payments_outlined,
+                  title: 'View earnings',
+                  subtitle: 'Income, holds, and withdrawals',
+                  onTap: () => _push(context, const IncomePage()),
                 ),
                 _Item(
                   icon: Icons.card_giftcard_rounded,

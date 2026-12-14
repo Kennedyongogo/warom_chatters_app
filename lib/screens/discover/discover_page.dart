@@ -47,7 +47,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
       children: [
         const ScreenHeader(
           title: 'Discover',
-          subtitle: 'Find people by country and city',
+          subtitle: 'Find Users by country and city',
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
@@ -102,8 +102,8 @@ class _DiscoverPageState extends State<DiscoverPage> {
               if (people.isEmpty) {
                 return const EmptyLike(
                   icon: Icons.travel_explore_rounded,
-                  title: 'No matches',
-                  message: 'Try another country or city, or clear filters to browse everyone.',
+                  title: 'No users found',
+                  message: 'Try another country or city, or clear filters to browse Users.',
                 );
               }
               return RefreshIndicator(
